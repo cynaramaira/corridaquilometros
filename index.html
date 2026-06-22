@@ -1198,9 +1198,6 @@
     </div>
 
     <script>
-        // Link direto do Google Sheets para pintar o mapa com os apoios políticos
-        const SHEET_ID = '2PACX-1vShib7PQcrDNa8GDJqwUZcopaKqJ5azAs8_fG7aYyWCJwLy9bHykiHR7yIQrWRp7cZClH9RFtjq0PqQ';
-        const SHEET_URL = `https://docs.google.com/spreadsheets/d/e/${SHEET_ID}/pub?output=csv`;
 
         // Cronograma real unificado da Semana (15 a 21 de Junho de 2026)
         const timeline = [
@@ -1293,63 +1290,7 @@
             };
         }
 
-        // Identificação de candidato no CSV para colorir os apoios
-        function detectCandidate(text) {
-            if (!text) return 'neutral';
-            const t = text.toLowerCase().trim();
-            if (t.includes('joão') || t.includes('joao') || t.includes('campos') || t.includes('psb')) return 'joao';
-            if (t.includes('raquel') || t.includes('lyra') || t.includes('psdb') || t.includes('tucan')) return 'raquel';
-            return 'neutral';
-        }
 
-        // Parser manual simples de CSV
-        function parseCSVLine(str) {
-            const result = [];
-            let cell = '';
-            let quote = false;
-            for (let i = 0; i < str.length; i++) {
-                let char = str[i];
-                if (char === '"' && str[i + 1] === '"') { cell += '"'; i++; }
-                else if (char === '"') { quote = !quote; }
-                else if (char === ',' && !quote) { result.push(cell); cell = ''; }
-                else { cell += char; }
-            }
-            result.push(cell);
-            return result;
-        }
-
-        // Puxa e renderiza os dados do Google Sheets no mapa de fundo
-        async function fetchAlliances() {
-            try {
-                const response = await fetch(`https://corsproxy.io/?${encodeURIComponent(SHEET_URL)}`);
-                if (!response.ok) return;
-                const csvText = await response.text();
-                const rows = csvText.split('\n');
-
-                rows.forEach((row, index) => {
-                    if (index === 0) return;
-                    const cells = parseCSVLine(row);
-                    if (cells.length < 7) return;
-
-                    let idText = cells[0].trim();
-                    if (idText === 'ilha_de_itamaraca') idText = 'itamaraca';
-
-                    const element = document.getElementById(idText);
-                    if (element) {
-                        const candidateKey = detectCandidate(cells[6]); // Coluna 6 mapeia o apoio direto
-                        const color = candidateKey === 'joao' ? '#f83d03' : (candidateKey === 'raquel' ? '#024796' : '#e5e7eb');
-
-                        if (element.tagName.toLowerCase() === 'g') {
-                            element.querySelectorAll('path').forEach(p => p.style.fill = color);
-                        } else {
-                            element.style.fill = color;
-                        }
-                    }
-                });
-            } catch (e) {
-                console.warn("Erro ao carregar dados do Sheets, aplicando cores padrão.", e);
-            }
-        }
 
         // Cria elemento de pulso no mapa
         function createPulseDot(cityId, coords, candidate, offset) {
@@ -1381,13 +1322,24 @@
             // Reposiciona Avatares na última cidade do dia de cada um
             const rFinalId = current.raquelIds[current.raquelIds.length - 1];
             const rCoords = getCoords(rFinalId);
-            raquelAvatar.style.left = rCoords.x + '%';
-            raquelAvatar.style.top = rCoords.y + '%';
 
             const jFinalId = current.joaoIds[current.joaoIds.length - 1];
             const jCoords = getCoords(jFinalId);
-            joaoAvatar.style.left = jCoords.x + '%';
-            joaoAvatar.style.top = jCoords.y + '%';
+
+            if (rFinalId === jFinalId) {
+                // Se estão no mesmo lugar, dá um pequeno espaçamento lateral para não cobrir Raquel
+                raquelAvatar.style.left = `calc(${rCoords.x}% - 15px)`;
+                raquelAvatar.style.top = rCoords.y + '%';
+
+                joaoAvatar.style.left = `calc(${jCoords.x}% + 15px)`;
+                joaoAvatar.style.top = jCoords.y + '%';
+            } else {
+                raquelAvatar.style.left = rCoords.x + '%';
+                raquelAvatar.style.top = rCoords.y + '%';
+
+                joaoAvatar.style.left = jCoords.x + '%';
+                joaoAvatar.style.top = jCoords.y + '%';
+            }
 
             // Limpa container de pulsos
             pulsesContainer.innerHTML = '';
@@ -1456,8 +1408,7 @@
         window.addEventListener('resize', updateTimeline);
 
         // Inicialização da Aplicação
-        window.onload = async () => {
-            await fetchAlliances(); // Pinta o mapa conforme as cores do jamildo.com e planilha
+        window.onload = () => {
             updateTimeline();     // Inicia a animação rodoviária da semana
         };
     </script>
